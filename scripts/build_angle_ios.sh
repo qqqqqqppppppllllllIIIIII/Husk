@@ -19,9 +19,14 @@ PREFIX="$HUSK_ROOT/build/ios-arm64/sysroot"
 LOG="$HUSK_ROOT/build/logs/angle-build.log"
 mkdir -p "$GPU" "$(dirname "$LOG")"
 
+# WebKit's ANGLE tree moves with its SDK: current HEAD links WebGPU.framework,
+# which only exists in the iOS 26 SDK. Xcode 16.4 (macOS 15 runners) has iOS 18.5,
+# so pin the last 7620 series (Safari 18.5) whose ANGLE still builds there.
+WK_TAG="${WK_TAG:-WebKit-7620.2.4.111.7}"
+
 if [ ! -d "$WK" ]; then
-    echo "==> sparse-cloning WebKit for its ANGLE tree"
-    git clone --depth 1 --filter=blob:none --sparse \
+    echo "==> sparse-cloning WebKit ($WK_TAG) for its ANGLE tree"
+    git clone --depth 1 --branch "$WK_TAG" --filter=blob:none --sparse \
         https://github.com/WebKit/WebKit.git "$WK"
 fi
 
