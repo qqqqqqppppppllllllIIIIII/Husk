@@ -1,0 +1,7 @@
+name: probe-xcode
+on: push
+jobs:
+  p:
+    runs-on: macos-15
+    steps:
+      - run: ls -d /Applications/Xcode*.app; xcodebuild -version
