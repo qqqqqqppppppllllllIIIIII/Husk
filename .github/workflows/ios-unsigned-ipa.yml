@@ -28,13 +28,16 @@ jobs:
           rustup target add aarch64-apple-ios
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           python3 -m pip install --break-system-packages pyyaml
+          for p in /usr/local/bin/python3 /opt/homebrew/bin/python3; do
+            [ -x "$p" ] && "$p" -m pip install --break-system-packages pyyaml || true
+          done
           xcodebuild -version
           sw_vers
 
       - name: Build and package (unsigned)
         run: |
           set -o pipefail
-          export PATH="$HOME/.cargo/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
           cargo --version
           ./scripts/ci_build.sh "$RUNNER_TEMP/Husk-unsigned-ipa/Husk-fix.ipa" 2>&1 | tee "$RUNNER_TEMP/build.log"
 
