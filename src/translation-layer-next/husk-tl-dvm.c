@@ -1117,6 +1117,12 @@ static void *find_jni(dvm_method *m)
             fn = tl_ld_sym(NULL, sym);
         }
     }
+    if (!fn) {
+        /* the runtime's own boot natives, answered in C when the library that would register them cannot load
+         * (JIT-less, no executable memory, no dylib for libjavacore): see dvm_boot_fallback */
+        dvm_native_fn dvm_boot_fallback(const char *, const char *, const char *);
+        fn = dvm_boot_fallback(m->cls->name, m->name, m->sig);
+    }
     if (!fn && !m->jni_looked)
         tl_log_line("dvm: no native found for %s.%s%s (registrations so far: %u)", m->cls->name, m->name, m->sig, gen);
     m->jni = fn;
@@ -2419,8 +2425,10 @@ bool tl_dvm_load_natives(const char *libdir)
     tl_ld_add_search_dir(libdir);
     bool ok = tl_jni_load_library("libjavacore.so");
     ok = tl_jni_load_library("libopenjdk.so") && ok;
-    /* core-icu4j's natives (charset converters, ICU's Java side), which ART loads with the runtime */
-    if (!tl_jni_load_library("libicu_jni.so")) tl_log_line("dvm: libicu_jni.so did not load");
+    /* core-icu4j's natives (charset converters, ICU's Java side), which ART loads with the runtime. A missing
+     * libicu_jni must not stop the runtime: the Java side of ICU still works, and java.lang.System's <clinit> does
+     * not need these natives (the log names what is missing). */
+    if (!tl_jni_load_library("libicu_jni.so")) tl_log_line("dvm: libicu_jni.so did not load (ICU natives missing; the runtime keeps starting)");
     if (tl_jni_pending()) { char b[300]; tl_log_line("dvm: loading libcore's natives threw %s", tl_dvm_describe_pending(b, sizeof(b)) ? b : "?"); tl_jni_clear(); }
     /* What ART initialises as it starts, before any app code: the core classes, in an order where each one's <clinit> finds what
      * it needs (System's pulls in most of java.lang and java.util.concurrent). */

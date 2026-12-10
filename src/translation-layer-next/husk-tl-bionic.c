@@ -571,6 +571,9 @@ static long bionic_sysconf(int name)
     }
 }
 
+/* libcore.io.Linux.sysconf for the Java runtime, when libjavacore's own natives cannot load (JIT-less, no dylib). */
+long tl_bionic_sysconf(int name) { return bionic_sysconf(name); }
+
 static int bionic_uname(void *buf)
 {
     /* bionic: six fields of 65 bytes. */

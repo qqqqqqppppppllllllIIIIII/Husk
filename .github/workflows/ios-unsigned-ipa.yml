@@ -1,0 +1,53 @@
+name: iOS unsigned IPA
+
+# Builds Husk with no signing identity (side-loaders re-sign at install) and uploads
+# the IPA as a workflow artifact. Runs the repository's own clean build
+# (scripts/ci_build.sh) so the QEMU/ANGLE/MoltenVK/rppairing dylibs the app embeds
+# are built for this commit rather than taken from a release.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Toolchain
+        run: |
+          brew update
+          brew install meson ninja pkg-config cmake qemu xcodegen rustup
+          rustup target add aarch64-apple-ios
+          xcodebuild -version
+          sw_vers
+
+      - name: Build and package (unsigned)
+        run: |
+          set -o pipefail
+          ./scripts/ci_build.sh "$RUNNER_TEMP/Husk-unsigned-ipa/Husk-fix.ipa" 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Verify the IPA
+        run: |
+          IP="$RUNNER_TEMP/Husk-unsigned-ipa/Husk-fix.ipa"
+          ls -l "$IP"
+          unzip -l "$IP" | grep -E "Payload/Husk.app/(Husk|Info.plist)$"
+          shasum -a 256 "$IP"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Husk-unsigned-ipa
+          path: ${{ runner.temp }}/Husk-unsigned-ipa/Husk-fix.ipa
+          if-no-files-found: error
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore

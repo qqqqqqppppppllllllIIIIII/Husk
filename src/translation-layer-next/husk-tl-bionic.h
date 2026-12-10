@@ -88,6 +88,9 @@ void tl_set_guest_errno(int guest_errno);
 int tl_signal_to_darwin(int linux_sig);
 int tl_signal_from_darwin(int darwin_sig);
 
+/* sysconf's Android answers: the Java runtime's libcore.io.Linux.sysconf fallback uses it. */
+long tl_bionic_sysconf(int name);
+
 /* Android system properties, for __system_property_get and Java's Build. */
 const char *tl_sysprop(const char *name);
 

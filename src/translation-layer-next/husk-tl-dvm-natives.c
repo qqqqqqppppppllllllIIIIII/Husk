@@ -506,6 +506,65 @@ NAT(System_specialProperties)
 }
 NAT(System_setStream) { (void)self; (void)ret; (void)a; return true; }   /* setIn0/setOut0/setErr0: the Java side keeps the field */
 
+/* ============================================ libcore.io.Linux (a boot fallback) */
+/*
+ * JIT-less on a phone with no executable memory (TL_NO_XMEM) and no dylib for libjavacore: the library cannot be
+ * mapped, its RegisterNatives never runs, and java.lang.System's <clinit> asks for these before any app code does.
+ * Answering them from the host keeps java.lang.System -- and with it the runtime -- initialising. A libjavacore that
+ * does load is preferred: find_jni takes a registered native or a Java_ symbol first, and only then comes here.
+ */
+NAT(Linux_getenv)
+{
+    const char *n = a[0].l ? tl_jni_string(a[0].l) : NULL;
+    if (!n) return npe("getenv(null)");
+    const char *v = getenv(n);
+    *ret = L(v ? dvm_new_string_utf8(v) : NULL);
+    return true;
+}
+NAT(Linux_sysconf) { UNUSED; *ret = J(tl_bionic_sysconf(a[0].i)); return true; }
+NAT(Linux_getuid) { UNUSED; *ret = I((int32_t)getuid()); return true; }
+/* System wants pw_name and catches ErrnoException: an app sandbox has no passwd entry, and "unknown" is the answer
+ * Android itself falls back to. */
+NAT(Linux_getpwuid) { UNUSED; return dvm_throw("libcore/io/ErrnoException", "getpwuid: No such file or directory"); }
+NAT(Linux_uname)
+{
+    UNUSED;
+    tl_jclass *jc = tl_jni_class("libcore/io/StructUtsname");
+    dvm_class *c = jc ? dvm_class_of(jc) : NULL;
+    if (!c) return dvm_throw("java/lang/NoClassDefFoundError", "libcore/io/StructUtsname");
+    jobj *o = dvm_new_object(jc);
+    jvalue *sl = dvm_slots(o);
+    static const struct { const char *name, *value; } f[] = {
+        { "sysname", "Linux" }, { "nodename", "localhost" }, { "release", "6.1.0-husk" },
+        { "version", "#1 SMP PREEMPT" }, { "machine", "aarch64" },
+    };
+    for (size_t i = 0; i < sizeof(f) / sizeof(f[0]); i++) {
+        dvm_field *fl = dvm_find_field(c, f[i].name, false);
+        if (fl && fl->slot < o->nfields) sl[fl->slot] = L(dvm_new_string_utf8(f[i].value));
+    }
+    *ret = L(o);
+    return true;
+}
+/* OsConstants' native half: with no libjavacore the constants stay at zero. Boot reads none of them, and a
+ * libjavacore that does load supplies the real values. */
+NAT(OsConstants_initConstants) { UNUSED; return true; }
+
+dvm_native_fn dvm_boot_fallback(const char *cls, const char *name, const char *sig)
+{
+    if (!strcmp(cls, "libcore/io/Linux")) {
+        if (!strcmp(name, "getenv") && !strcmp(sig, "(Ljava/lang/String;)Ljava/lang/String;")) return Linux_getenv;
+        if (!strcmp(name, "sysconf") && !strcmp(sig, "(I)J")) return Linux_sysconf;
+        if ((!strcmp(name, "getuid") || !strcmp(name, "nativeGetuid")) && !strcmp(sig, "()I")) return Linux_getuid;
+        if (!strcmp(name, "getpwuid") && !strcmp(sig, "(I)Llibcore/io/StructPasswd;")) return Linux_getpwuid;
+        if (!strcmp(name, "uname") && !strcmp(sig, "()Llibcore/io/StructUtsname;")) return Linux_uname;
+    }
+    if (!strcmp(name, "initConstants") && !strcmp(sig, "()V")
+        && (!strcmp(cls, "android/system/OsConstantsHolder") || !strcmp(cls, "android/system/OsConstants")))
+        return OsConstants_initConstants;   /* Android 15 moved it to OsConstantsHolder; 14 has it on OsConstants */
+    return NULL;
+}
+
+
 /* ================================================================== VMRuntime */
 
 NAT(VMR_properties)
