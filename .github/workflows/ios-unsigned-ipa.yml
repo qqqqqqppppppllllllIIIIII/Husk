@@ -22,10 +22,10 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: 1
           HOMEBREW_NO_INSTALL_CLEANUP: 1
         run: |
-          brew install meson ninja pkg-config cmake xcodegen rustup
-          rustup toolchain install stable --profile minimal --target aarch64-apple-ios
-          rustup default stable
-          command -v cargo || true
+          brew install meson ninja pkg-config cmake xcodegen
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo --version
+          rustup target add aarch64-apple-ios
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           python3 -m pip install --break-system-packages pyyaml
           xcodebuild -version
