@@ -23,7 +23,9 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: 1
         run: |
           brew install meson ninja pkg-config cmake xcodegen rustup
-          rustup target add aarch64-apple-ios
+          rustup toolchain install stable --profile minimal --target aarch64-apple-ios
+          rustup default stable
+          command -v cargo || true
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           python3 -m pip install --break-system-packages pyyaml
           xcodebuild -version
@@ -32,6 +34,8 @@ jobs:
       - name: Build and package (unsigned)
         run: |
           set -o pipefail
+          export PATH="$HOME/.cargo/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"
+          cargo --version
           ./scripts/ci_build.sh "$RUNNER_TEMP/Husk-unsigned-ipa/Husk-fix.ipa" 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       - name: Verify the IPA
