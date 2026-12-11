@@ -10,7 +10,7 @@ on:
 
 jobs:
   ipa:
-    runs-on: macos-15-intel
+    runs-on: macos-26
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +22,6 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: 1
           HOMEBREW_NO_INSTALL_CLEANUP: 1
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app
           xcodebuild -downloadComponent MetalToolchain
           xcodebuild -version
           brew install meson ninja pkg-config cmake xcodegen
